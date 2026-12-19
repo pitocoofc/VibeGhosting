@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>VibeGhosting</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="VibeGhosting: loja de aplicativos estilo Play Store em HTML/CSS/JS puro. Lista apps a partir de um indice JSON do GitHub (pitocoofc/jsonviceghosting por padrao) com nome, versao, tamanho, tags, foto e URL de download. Tem destaques/recomendados, filtro por tags, busca, ficha de app com botao de baixar, e um botao de configuracoes para trocar a fonte do indice e alternar entre tema claro e escuro. Guarda tudo em localStorage.">
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2129; --border:#2a3038;
+  --text:#e6edf3; --sub:#8b949e; --accent:#39d98a; --accent-text:#06160e;
+  --danger:#f85149; --radius:10px;
+  color-scheme: dark;
+}
+:root[data-theme="light"]{
+  --bg:#f6f7f9; --panel:#ffffff; --panel2:#eef0f3; --border:#dde1e6;
+  --text:#14181d; --sub:#636b75; --accent:#1aa260; --accent-text:#ffffff;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--panel);z-index:10}
+header{position:sticky;top:0;padding-top:env(safe-area-inset-top,0px);background:var(--panel);border-bottom:1px solid var(--border);z-index:5}
+.head-row{display:flex;align-items:center;gap:10px;padding:14px 18px;max-width:1000px;margin:0 auto}
+.logo{font-weight:700;font-size:1.2rem;letter-spacing:.2px;color:var(--accent);white-space:nowrap}
+.logo span{color:var(--text)}
+#search{flex:1;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 12px;font-family:inherit;font-size:.9rem}
+#search:focus{outline:1px solid var(--accent)}
+button{font-family:inherit;cursor:pointer}
+.iconBtn{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:8px;width:36px;height:36px;font-size:1rem;flex-shrink:0}
+.iconBtn:hover{border-color:var(--accent)}
+.btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 16px;font-size:.8rem}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:700}
+
+.tagrow{display:flex;gap:8px;overflow-x:auto;padding:12px 18px;max-width:1000px;margin:0 auto}
+.chip{flex-shrink:0;background:var(--panel2);border:1px solid var(--border);color:var(--sub);border-radius:999px;padding:6px 14px;font-size:.75rem;white-space:nowrap}
+.chip.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+
+main{max-width:1000px;margin:0 auto;padding:4px 18px 24px}
+h2.section{font-size:.85rem;color:var(--sub);margin:20px 0 10px;font-weight:600}
+#status{color:var(--sub);font-size:.85rem;padding:30px 4px;text-align:center}
+#status.error{color:var(--danger)}
+
+.reco-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px}
+.reco-card{flex:0 0 150px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:10px;cursor:pointer}
+.reco-card:hover{border-color:var(--accent)}
+.reco-card img{width:100%;aspect-ratio:1;border-radius:8px;object-fit:cover;background:var(--panel2);display:block;margin-bottom:8px}
+.reco-card .name{font-size:.82rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reco-card .meta{font-size:.68rem;color:var(--sub);margin-top:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.card:hover,.card:focus-visible{border-color:var(--accent);outline:none}
+.icon{width:100%;aspect-ratio:1;border-radius:8px;background:var(--panel2);object-fit:cover;display:block}
+.name{font-size:.88rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:.72rem;color:var(--sub);display:flex;justify-content:space-between}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tag{font-size:.65rem;background:var(--panel2);color:var(--accent);border:1px solid var(--border);border-radius:5px;padding:2px 6px}
+
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#overlay.open{display:flex}
+#sheet{background:var(--panel);border:1px solid var(--border);border-top-left-radius:16px;border-top-right-radius:16px;width:100%;max-width:560px;max-height:85vh;overflow-y:auto;padding:22px;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.sheet-head{display:flex;gap:14px;align-items:flex-start}
+.sheet-head img{width:72px;height:72px;border-radius:14px;object-fit:cover;background:var(--panel2);flex-shrink:0}
+.sheet-title{font-size:1.1rem;font-weight:700}
+.sheet-sub{color:var(--sub);font-size:.78rem;margin-top:3px}
+.closeX{margin-left:auto;background:none;border:none;color:var(--sub);font-size:1.3rem;line-height:1;padding:4px}
+.desc{margin-top:16px;font-size:.85rem;line-height:1.55}
+.spec{margin-top:16px;border-top:1px solid var(--border);padding-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:.78rem}
+.spec dt{color:var(--sub)}
+.spec dd{margin:2px 0 0}
+.dl-row{margin-top:20px;display:flex;gap:10px;align-items:center}
+#dlStatus{font-size:.75rem;color:var(--sub)}
+
+.field{margin-top:14px}
+.field label{display:block;font-size:.75rem;color:var(--sub);margin-bottom:5px}
+.field input{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 11px;font-family:inherit;font-size:.85rem}
+.themeToggle{display:flex;gap:8px;margin-top:6px}
+.themeToggle .btn{flex:1}
+.themeToggle .btn.on{border-color:var(--accent);color:var(--accent)}
+
+@media (min-width:640px){#overlay{align-items:center}#sheet{border-radius:16px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <div class="logo">👻<span>VibeGhosting</span></div>
+    <input id="search" placeholder="Buscar apps..." autocomplete="off">
+    <button class="iconBtn" id="settingsBtn" aria-label="Configurações" title="Configurações">⚙</button>
+  </div>
+  <div class="tagrow" id="tagrow"></div>
+</header>
+
+<main>
+  <div id="status">Carregando catálogo...</div>
+  <div id="recoSection" style="display:none">
+    <h2 class="section">Recomendados</h2>
+    <div class="reco-row" id="recoRow"></div>
+  </div>
+  <h2 class="section" id="gridLabel" style="display:none">Todos os apps</h2>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div id="overlay">
+  <div id="sheet"></div>
+</div>
+
+<script>
+const LS_IDX = "vibeghosting_idx";
+const LS_SRC = "vibeghosting_src";
+const LS_THEME = "vibeghosting_theme";
+const DEFAULT_SRC = "https://github.com/pitocoofc/jsonvibeghosting";
+
+let apps = [];
+let activeTag = null;
+
+function ls(){ try{ return window.localStorage; }catch(e){ return null; } }
+function getLS(key){ const s=ls(); if(!s) return null; try{ return s.getItem(key); }catch(e){ return null; } }
+function setLS(key,val){ const s=ls(); if(!s) return false; try{ s.setItem(key,val); return true; }catch(e){ return false; } }
+
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  const sheet = document.getElementById('sheet');
+  if(sheet && sheet.querySelector('.themeToggle')){
+    sheet.querySelectorAll('.themeToggle .btn').forEach(b=>b.classList.toggle('on', b.dataset.theme===t));
+  }
+}
+
+function fmtSize(mb){
+  if(!mb) return "—";
+  const n = Number(mb);
+  if(isNaN(n)) return mb;
+  if(n >= 1024) return (n/1024).toFixed(1)+" GB";
+  return n+" MB";
+}
+
+function allTags(){
+  const s = new Set();
+  apps.forEach(a => (a.tags||[]).forEach(t => s.add(t)));
+  return [...s];
+}
+
+function renderTags(){
+  const row = document.getElementById('tagrow');
+  const tags = allTags();
+  if(!tags.length){ row.innerHTML=""; return; }
+  row.innerHTML = `<button class="chip ${!activeTag?'active':''}" data-tag="">Tudo</button>` +
+    tags.map(t => `<button class="chip ${activeTag===t?'active':''}" data-tag="${t}">${t}</button>`).join('');
+  row.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+    activeTag = c.dataset.tag || null;
+    renderTags();
+    applyFilters();
+  });
+}
+
+function renderReco(){
+  const section = document.getElementById('recoSection');
+  const row = document.getElementById('recoRow');
+  const reco = apps.filter(a => a.recomendado || (a.tags||[]).includes('recomendado')).slice(0,10);
+  const list = reco.length ? reco : apps.slice(0,6);
+  if(!list.length){ section.style.display='none'; return; }
+  section.style.display='block';
+  row.innerHTML = list.map(a => `
+    <div class="reco-card" data-name="${a.nome}">
+      <img src="${a.foto||''}" alt="" loading="lazy" onerror="this.style.opacity=0.3">
+      <div class="name">${a.nome||'Sem nome'}</div>
+      <div class="meta">v${a.versao||'?'} · ${fmtSize(a.tamanho)}</div>
+    </div>
+  `).join('');
+  [...row.children].forEach((el,i) => el.onclick = () => openSheet(list[i]));
+}
+
+function render(list){
+  const grid = document.getElementById('grid');
+  const status = document.getElementById('status');
+  const label = document.getElementById('gridLabel');
+  grid.innerHTML = "";
+  if(!apps.length){
+    status.style.display='block';
+    label.style.display='none';
+    return;
+  }
+  status.style.display='none';
+  label.style.display='block';
+  if(!list.length){
+    grid.innerHTML = `<div style="grid-column:1/-1;color:var(--sub);text-align:center;padding:20px 0">Nenhum app encontrado.</div>`;
+    return;
+  }
+  list.forEach(app => {
+    const card = document.createElement('div');
+    card.className = "card";
+    card.tabIndex = 0;
+    card.innerHTML = `
+      <img class="icon" src="${app.foto||''}" alt="" loading="lazy" onerror="this.style.opacity=0.3">
+      <div class="name">${app.nome||'Sem nome'}</div>
+      <div class="meta"><span>${fmtSize(app.tamanho)}</span><span>v${app.versao||'?'}</span></div>
+      <div class="tags">${(app.tags||[]).slice(0,3).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+    `;
+    card.onclick = () => openSheet(app);
+    card.onkeydown = e => { if(e.key==='Enter') openSheet(app); };
+    grid.appendChild(card);
+  });
+}
+
+function applyFilters(){
+  const q = document.getElementById('search').value.toLowerCase();
+  const filtered = apps.filter(a =>
+    ((a.nome||'').toLowerCase().includes(q) || (a.tags||[]).some(t=>t.toLowerCase().includes(q))) &&
+    (!activeTag || (a.tags||[]).includes(activeTag))
+  );
+  render(filtered);
+}
+
+function openSheet(app){
+  const overlay = document.getElementById('overlay');
+  const sheet = document.getElementById('sheet');
+  sheet.innerHTML = `
+    <div class="sheet-head">
+      <img src="${app.foto||''}" alt="" onerror="this.style.opacity=0.3">
+      <div>
+        <div class="sheet-title">${app.nome||'Sem nome'}</div>
+        <div class="sheet-sub">v${app.versao||'?'} · ${fmtSize(app.tamanho)} · ${app.licenca||'Licença não informada'}</div>
+      </div>
+      <button class="closeX" id="closeBtn" aria-label="Fechar">✕</button>
+    </div>
+    <div class="desc">${app.descricao||'Sem descrição.'}</div>
+    <dl class="spec">
+      <dt>Dependências</dt><dd>${(Array.isArray(app.dependencias)?app.dependencias.join(', '):app.dependencias)||'Nenhuma'}</dd>
+      <dt>Tags</dt><dd>${(app.tags||[]).join(', ')||'—'}</dd>
+    </dl>
+    <div class="dl-row">
+      <button class="btn primary" id="dlBtn">Baixar</button>
+      <span id="dlStatus"></span>
+    </div>
+  `;
+  sheet.querySelector('#closeBtn').onclick = closeSheet;
+  sheet.querySelector('#dlBtn').onclick = () => download(app);
+  overlay.classList.add('open');
+  overlay.onclick = e => { if(e.target === overlay) closeSheet(); };
+}
+
+function openSettings(){
+  const overlay = document.getElementById('overlay');
+  const sheet = document.getElementById('sheet');
+  const currentSrc = getLS(LS_SRC) || DEFAULT_SRC;
+  const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+  sheet.innerHTML = `
+    <div class="sheet-head">
+      <div class="sheet-title">Configurações</div>
+      <button class="closeX" id="closeBtn" aria-label="Fechar">✕</button>
+    </div>
+    <div class="field">
+      <label>Fonte (link da pasta/repo no GitHub, ou de um .json direto)</label>
+      <input id="srcInput" value="${currentSrc}">
+    </div>
+    <div class="field">
+      <label>Tema</label>
+      <div class="themeToggle">
+        <button class="btn" data-theme="dark">Escuro</button>
+        <button class="btn" data-theme="light">Claro</button>
+      </div>
+    </div>
+    <div class="dl-row">
+      <button class="btn primary" id="saveBtn">Salvar e recarregar</button>
+      <span id="dlStatus"></span>
+    </div>
+  `;
+  sheet.querySelector('#closeBtn').onclick = closeSheet;
+  sheet.querySelectorAll('.themeToggle .btn').forEach(b => b.onclick = () => {
+    applyTheme(b.dataset.theme);
+    setLS(LS_THEME, b.dataset.theme);
+  });
+  applyTheme(theme);
+  sheet.querySelector('#saveBtn').onclick = () => {
+    const url = sheet.querySelector('#srcInput').value.trim() || DEFAULT_SRC;
+    setLS(LS_SRC, url);
+    closeSheet();
+    loadFrom(url);
+  };
+  overlay.classList.add('open');
+  overlay.onclick = e => { if(e.target === overlay) closeSheet(); };
+}
+
+function closeSheet(){ document.getElementById('overlay').classList.remove('open'); }
+
+async function download(app){
+  const st = document.getElementById('dlStatus');
+  if(!app.url){ st.textContent = "Este app não tem URL de download."; return; }
+  st.textContent = "Baixando...";
+  try{
+    const res = await fetch(app.url);
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (app.nome||'app') + (app.url.includes('.apk') ? '.apk' : '');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    st.textContent = "Download iniciado.";
+  }catch(e){
+    st.textContent = "Falha ao baixar (" + e.message + "). Abrindo link direto...";
+    window.open(app.url, '_blank');
+  }
+}
+
+// Entende 3 formas de origem: um link de pasta/repo do GitHub (lista e baixa
+// TODOS os .json dali), um link de api.github.com/.../contents já pronto, ou
+// um link direto para um único arquivo .json (modo antigo, ainda funciona).
+function parseSource(input){
+  input = (input||'').trim();
+  if(/\.json(\?.*)?$/i.test(input)) return {mode:'file', url: input};
+  let m = input.match(/^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)\/contents\/?(.*)$/);
+  if(m) return {mode:'repo', owner:m[1], repo:m[2], path:m[3]||'', branch:null};
+  m = input.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/tree\/([^/]+)\/?(.*)$/);
+  if(m) return {mode:'repo', owner:m[1], repo:m[2], branch:m[3], path:m[4]||''};
+  m = input.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+?)\/?$/);
+  if(m) return {mode:'repo', owner:m[1], repo:m[2], path:'', branch:null};
+  return {mode:'file', url: input};
+}
+
+// Lista a pasta via API do GitHub e baixa cada .json encontrado, juntando
+// todos num único array de apps (cada arquivo pode ter 1 app ou uma lista).
+async function fetchRepoJsonFiles(src){
+  let apiUrl = `https://api.github.com/repos/${src.owner}/${src.repo}/contents/${src.path}`;
+  if(src.branch) apiUrl += `?ref=${src.branch}`;
+  const res = await fetch(apiUrl);
+  if(!res.ok) throw new Error("HTTP "+res.status+" ao listar o repositório (verifique se é público)");
+  const listing = await res.json();
+  if(!Array.isArray(listing)) throw new Error("Esse caminho não é uma pasta do repositório");
+  const jsonFiles = listing.filter(f => f.type === 'file' && f.name.toLowerCase().endsWith('.json'));
+  const results = await Promise.all(jsonFiles.map(async f => {
+    try{
+      const r = await fetch(f.download_url);
+      if(!r.ok) return null;
+      const data = await r.json();
+      return Array.isArray(data) ? data : [data];
+    }catch(e){ return null; }
+  }));
+  return results.filter(Boolean).flat();
+}
+
+async function loadFrom(rawInput){
+  const status = document.getElementById('status');
+  const cached = getLS(LS_IDX);
+  if(cached){
+    try{ apps = JSON.parse(cached); renderTags(); renderReco(); applyFilters(); }catch(e){}
+  }
+  status.textContent = "Carregando catálogo do repositório...";
+  status.classList.remove('error');
+  try{
+    const src = parseSource(rawInput);
+    const data = src.mode === 'repo' ? await fetchRepoJsonFiles(src) : await (async()=>{
+      const res = await fetch(src.url, {cache:"no-cache"});
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const json = await res.json();
+      return Array.isArray(json) ? json : (json.apps || [json]);
+    })();
+    apps = data;
+    setLS(LS_IDX, JSON.stringify(apps));
+    activeTag = null;
+    renderTags();
+    renderReco();
+    applyFilters();
+  }catch(e){
+    if(!apps.length){
+      status.textContent = "Não consegui carregar o catálogo: " + e.message + ". Confira a URL nas configurações (⚙).";
+      status.classList.add('error');
+      status.style.display='block';
+    }
+  }
+}
+
+document.getElementById('search').addEventListener('input', applyFilters);
+document.getElementById('settingsBtn').onclick = openSettings;
+
+(function init(){
+  applyTheme(getLS(LS_THEME) || 'dark');
+  const src = getLS(LS_SRC) || DEFAULT_SRC;
+  loadFrom(src);
+})();
+</script>
+</body>
+</html>
